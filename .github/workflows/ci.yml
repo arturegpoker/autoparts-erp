@@ -1,0 +1,69 @@
+name: CI
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main]
+
+jobs:
+  smoke-test:
+    name: Smoke test pricing engine
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Run standalone smoke test (no DB required)
+        run: python smoke_test_engine.py
+
+  django-check:
+    name: Django system check
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: autoparts
+          POSTGRES_PASSWORD: autoparts
+          POSTGRES_DB: autoparts
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: pip
+
+      - name: Install dependencies
+        run: |
+          pip install -r requirements.txt
+
+      - name: Django check
+        env:
+          DATABASE_URL: postgres://autoparts:autoparts@localhost:5432/autoparts
+          REDIS_URL: redis://localhost:6379/0
+          CELERY_BROKER_URL: memory://
+          SECRET_KEY: ci-secret-not-for-production
+          DEBUG: 'True'
+        run: |
+          python manage.py check
+          python manage.py makemigrations --check --dry-run
