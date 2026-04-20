@@ -26,6 +26,7 @@ INSTALLED_APPS = [
     'apps.masterdata',
     'apps.pricing',
     'apps.price_intelligence',
+    'apps.orders',
 ]
 
 MIDDLEWARE = [

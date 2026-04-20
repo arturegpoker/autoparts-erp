@@ -246,8 +246,54 @@ class Command(BaseCommand):
             }
         )
 
+        # --- Demo orders ---
+        from apps.orders.models import Order, OrderItem, OrderStatusLog
+        from apps.orders.router import generate_order_number
+        from apps.pricing.engine import PricingEngine
+
+        if not Order.objects.exists():
+            engine = PricingEngine()
+
+            # Order 1: retail, OC90 × 5 (matrix rule)
+            best_offer = SupplierPrice.objects.filter(product=oc90).order_by('price').first()
+            if best_offer:
+                price = engine.calculate(oc90, retail_client, best_offer)
+                o1 = Order.objects.create(
+                    order_number=generate_order_number(),
+                    client=retail_client, status='new',
+                    currency=retail_client.currency.code,
+                    notes='Демо-заказ розницы',
+                )
+                OrderItem.objects.create(
+                    order=o1, product=oc90, quantity=Decimal('5'),
+                    unit_price=price.final_price,
+                    price_breakdown=price.to_dict(),
+                )
+                o1.recalculate_total()
+                OrderStatusLog.objects.create(order=o1, from_status='', to_status='new', comment='Seed')
+
+            # Order 2: wholesale (Speed) - uses contract price
+            best_offer = SupplierPrice.objects.filter(product=oc90).order_by('price').first()
+            if best_offer:
+                price = engine.calculate(oc90, wh_client, best_offer)
+                o2 = Order.objects.create(
+                    order_number=generate_order_number(),
+                    client=wh_client, status='new',
+                    currency=wh_client.currency.code,
+                    notes='Демо-заказ опт (контрактная цена)',
+                )
+                OrderItem.objects.create(
+                    order=o2, product=oc90, quantity=Decimal('50'),
+                    unit_price=price.final_price,
+                    price_breakdown=price.to_dict(),
+                )
+                o2.recalculate_total()
+                OrderStatusLog.objects.create(order=o2, from_status='', to_status='new', comment='Seed')
+
         self.stdout.write(self.style.SUCCESS('✓ Demo data seeded.'))
         self.stdout.write('Try:')
         self.stdout.write(f'  curl "http://localhost:8000/api/v1/products/search/?article=OC90&client_id={retail_client.id}"')
         self.stdout.write(f'  curl "http://localhost:8000/api/v1/products/search/?article=OC90&client_id={wh_client.id}"  # uses contract price')
         self.stdout.write(f'  curl "http://localhost:8000/api/v1/products/search/?article=1987302803&client_id={retail_client.id}"  # has promo')
+        self.stdout.write(f'  curl "http://localhost:8000/api/v1/dashboard/"')
+        self.stdout.write(f'  curl "http://localhost:8000/api/v1/orders/"')

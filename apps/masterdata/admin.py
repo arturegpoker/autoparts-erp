@@ -41,6 +41,7 @@ class ProductAdmin(admin.ModelAdmin):
 @admin.register(ClientGroup)
 class ClientGroupAdmin(admin.ModelAdmin):
     list_display = ('code', 'name')
+    search_fields = ('code', 'name')
 
 
 @admin.register(Client)
